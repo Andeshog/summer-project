@@ -19,14 +19,14 @@ ThrusterInterfaceNode::ThrusterInterfaceNode(
             "thruster_forces", qos_sensor_data, std::bind(&ThrusterInterfaceNode::thruster_forces_callback, this, 
                 std::placeholders::_1));
 
-    std::vector<std::vector<double>> poly_coeffs;
-    std::vector<double> left{7.35916, 47.58976, 199.18339, 1460.57483};
-    std::vector<double> right{3.84262, -31.64647, 160.76665, 1539.18791};
-    poly_coeffs.push_back(left);
-    poly_coeffs.push_back(right);
-
     short thruster_pin_left { static_cast<short>( this->declare_parameter<int>("thruster_pin_left") ) };
     short thruster_pin_right { static_cast<short>( this->declare_parameter<int>("thruster_pin_right") ) };
+
+    std::vector<std::vector<double>> poly_coeffs;
+    std::vector<double> left { this->declare_parameter<std::vector<double>>("coeffs.LEFT") };
+    std::vector<double> right { this->declare_parameter<std::vector<double>>("coeffs.RIGHT") };
+    poly_coeffs.push_back(left);
+    poly_coeffs.push_back(right);
 
     thruster_interface_ = std::make_unique<ThrusterInterface>(thruster_pin_left, thruster_pin_right, poly_coeffs);
 
