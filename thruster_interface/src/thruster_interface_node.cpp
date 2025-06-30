@@ -29,6 +29,13 @@ ThrusterInterfaceNode::ThrusterInterfaceNode(
     poly_coeffs.push_back(right);
 
     thruster_interface_ = std::make_unique<ThrusterInterface>(thruster_pin_left, thruster_pin_right, poly_coeffs);
+    
+    short watchdog_rate { static_cast<short>( this->declare_parameter<int>("watchdog_loop_rate") ) };
+    
+    watchdog_timer_ = this->create_wall_timer(
+        std::chrono::milliseconds(1000 / watchdog_rate),
+        std::bind(&ThrusterInterfaceNode::watchdog_callback, this));
+    last_msg_time_ = this->now();
 
     spdlog::info("Thruster Interface has started");
 }
@@ -36,7 +43,19 @@ ThrusterInterfaceNode::ThrusterInterfaceNode(
 void ThrusterInterfaceNode::thruster_forces_callback(const std_msgs::msg::Float64MultiArray::SharedPtr msg)
 {
     thruster_forces_ = msg->data;
+    last_msg_time_ = this->now();
+    watchdog_triggered_ = false;
     thruster_interface_->drive_thrusters(thruster_forces_);
+}
+
+void ThrusterInterfaceNode::watchdog_callback() {
+    auto now = this->now();
+    if ((now - last_msg_time_) >= watchdog_timeout_ && !watchdog_triggered_) {
+        thruster_forces_.assign(num_thrusters_, 0.0);
+        thruster_interface_->drive_thrusters(thruster_forces_);
+        watchdog_triggered_ = true;
+        spdlog::warn("Watchdog triggered, all thrusters set to 0.0");
+    }
 }
 
 RCLCPP_COMPONENTS_REGISTER_NODE(ThrusterInterfaceNode)
