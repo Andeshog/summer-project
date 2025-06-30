@@ -1,0 +1,33 @@
+#include <rclcpp/rclcpp.hpp>
+#include <rclcpp_components/register_node_macro.hpp>
+#include <std_msgs/msg/float64_multi_array.hpp>
+#include "thruster_interface/thruster_interface_node.h"
+#include "thruster_interface/thruster_interface.h"
+#include <spdlog/spdlog.h>
+
+ThrusterInterfaceNode::ThrusterInterfaceNode(
+    const rclcpp::NodeOptions& options)
+    : Node("thruster_interface_node", options)
+{
+    thruster_forces_subscriber_ = 
+        this->create_subscription<std_msgs::msg::Float64MultiArray>(
+            "thruster_forces", 1, std::bind(&ThrusterInterfaceNode::thruster_forces_callback, this, 
+                std::placeholders::_1));
+    std::vector<std::vector<double>> poly_coeffs;
+    std::vector<double> left{7.35916, 47.58976, 199.18339, 1460.57483};
+    std::vector<double> right{3.84262, -31.64647, 160.76665, 1539.18791};
+    poly_coeffs.push_back(left);
+    poly_coeffs.push_back(right);
+
+    thruster_interface_ = std::make_unique<ThrusterInterface>(23, 27, poly_coeffs);
+
+    spdlog::info("Thruster Interface has started");
+}
+
+void ThrusterInterfaceNode::thruster_forces_callback(const std_msgs::msg::Float64MultiArray::SharedPtr msg)
+{
+    thruster_forces_ = msg->data;
+    thruster_interface_->drive_thrusters(thruster_forces_);
+}
+
+RCLCPP_COMPONENTS_REGISTER_NODE(ThrusterInterfaceNode)
