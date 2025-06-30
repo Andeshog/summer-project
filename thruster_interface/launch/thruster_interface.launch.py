@@ -14,7 +14,7 @@ def generate_launch_description() -> LaunchDescription:
         ),
     ]
 
-    thruster_interface_auv_node = Node(
+    thruster_interface_node = Node(
         package="thruster_interface",
         executable="thruster_interface_node",
         name="thruster_interface_node",
@@ -22,4 +22,4 @@ def generate_launch_description() -> LaunchDescription:
         parameters=config,
     )
 
-    return LaunchDescription([thruster_interface_auv_node])
+    return LaunchDescription([thruster_interface_node])
