@@ -10,21 +10,25 @@ ThrusterInterfaceNode::ThrusterInterfaceNode(
     const rclcpp::NodeOptions& options)
     : Node("thruster_interface_node", options)
 {
-    rmw_qos_profile_t qos_profile = rmw_qos_profile_sensor_data;
-    auto qos_sensor_data = rclcpp::QoS(
-        rclcpp::QoSInitialization(qos_profile.history, 1), qos_profile);
+    rmw_qos_profile_t qos_profile { rmw_qos_profile_sensor_data };
+    auto qos_sensor_data { rclcpp::QoS(
+        rclcpp::QoSInitialization(qos_profile.history, 1), qos_profile) };
 
     thruster_forces_subscriber_ = 
         this->create_subscription<std_msgs::msg::Float64MultiArray>(
             "thruster_forces", qos_sensor_data, std::bind(&ThrusterInterfaceNode::thruster_forces_callback, this, 
                 std::placeholders::_1));
+
     std::vector<std::vector<double>> poly_coeffs;
     std::vector<double> left{7.35916, 47.58976, 199.18339, 1460.57483};
     std::vector<double> right{3.84262, -31.64647, 160.76665, 1539.18791};
     poly_coeffs.push_back(left);
     poly_coeffs.push_back(right);
 
-    thruster_interface_ = std::make_unique<ThrusterInterface>(23, 27, poly_coeffs);
+    short thruster_pin_left { static_cast<short>( this->declare_parameter<int>("thruster_pin_left") ) };
+    short thruster_pin_right { static_cast<short>( this->declare_parameter<int>("thruster_pin_right") ) };
+
+    thruster_interface_ = std::make_unique<ThrusterInterface>(thruster_pin_left, thruster_pin_right, poly_coeffs);
 
     spdlog::info("Thruster Interface has started");
 }
