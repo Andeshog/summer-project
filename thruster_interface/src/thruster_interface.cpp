@@ -5,6 +5,7 @@
 #include <spdlog/spdlog.h>
 #include <format>
 #include <ranges>
+#include <algorithm>
 
 ThrusterInterface::ThrusterInterface(
     short thruster_pin_left,
@@ -78,6 +79,11 @@ std::vector<std::uint16_t> ThrusterInterface::drive_thrusters(
     // add mapping here so it can be configured
     std::vector<std::uint16_t> thruster_pwm_array =
         interpolate_forces_to_pwm(thruster_forces);
+    std::uint16_t pwm_min { 1100 };
+    std::uint16_t pwm_max { 1900 };
+    std::ranges::for_each(thruster_pwm_array,
+                          [=](std::uint16_t& pwm)
+                          { pwm = std::clamp(pwm, pwm_min, pwm_max); });
 
     try {
 	send_data_to_escs(thruster_pwm_array);
