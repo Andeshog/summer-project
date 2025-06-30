@@ -19,14 +19,14 @@ ThrusterInterface::ThrusterInterface(
 	{
 	    std::runtime_error(std::format("ERROR: Could not connect to pigpio daemon : {}", strerror(errno)));
 	}
-	send_data_to_escs(std::vector<std::uint16_t>(2, idle_pwm_value_)); // Arm thrusters
+	send_data_to_escs(std::vector<std::uint16_t>(num_thrusters_, idle_pwm_value_)); // Arm thrusters
     }
 
 ThrusterInterface::~ThrusterInterface()
 {
     if (pi_ >= 0)
     {
-        send_data_to_escs(std::vector<std::uint16_t>(2, idle_pwm_value_));
+        send_data_to_escs(std::vector<std::uint16_t>(num_thrusters_, idle_pwm_value_));
 	    pigpio_stop(pi_);
         spdlog::info("PiGPIO stopped successfully.");
     }
@@ -63,6 +63,11 @@ std::uint16_t ThrusterInterface::pwm_from_poly(
 void ThrusterInterface::send_data_to_escs(
     const std::vector<std::uint16_t>& thruster_pwm_array)
 {
+    if (thruster_pwm_array.size() != num_thrusters_)
+    {
+        spdlog::warn("Number of PWM commands does not match number of thrusters: {} vs {}", thruster_pwm_array.size(), num_thrusters_);
+        return;
+    }
     set_servo_pulsewidth(pi_, thruster_pin_left_, thruster_pwm_array[0]);
     set_servo_pulsewidth(pi_, thruster_pin_right_, thruster_pwm_array[1]);
 }

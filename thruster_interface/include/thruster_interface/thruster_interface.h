@@ -27,7 +27,8 @@ private:
     short thruster_pin_right_ { };
     std::vector<std::vector<double>> poly_coeffs_;
     int pi_ { };
-    static constexpr uint16_t idle_pwm_value_ { 1500 };
+    static constexpr std::uint16_t idle_pwm_value_ { 1500 };
+    static constexpr size_t num_thrusters_ {2};
 
     std::vector<std::uint16_t> interpolate_forces_to_pwm(
         const std::vector<double>& thruster_forces);
