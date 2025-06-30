@@ -2,3 +2,7 @@
   ros__parameters:
     thruster_pin_left: 23
     thruster_pin_right: 27
+
+    coeffs:
+      LEFT: [7.35916, 47.58976, 199.18339, 1460.57483] # Negative side of curve
+      RIGHT: [3.84262, -31.64647, 160.76665, 1539.18791] # Positive side of curve
