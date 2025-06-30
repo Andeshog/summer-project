@@ -53,6 +53,6 @@ install(
 
 install(
   DIRECTORY launch config
-  DESTINATION share/${PROJECT_NAME}/launch)
+  DESTINATION share/${PROJECT_NAME})
 
 ament_package()

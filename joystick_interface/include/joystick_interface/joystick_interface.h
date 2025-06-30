@@ -18,8 +18,7 @@ struct JoystickConfig
 class JoystickInterface : public rclcpp::Node
 {
 public:
-    JoystickInterface(const rclcpp::NodeOptions& options = rclcpp::NodeOptions(),
-                      const JoystickConfig& config = JoystickConfig());
+    JoystickInterface(const rclcpp::NodeOptions& options = rclcpp::NodeOptions());
 private:
     void joy_callback(const sensor_msgs::msg::Joy::SharedPtr msg);
     void calculate_b_matrix_inverse();

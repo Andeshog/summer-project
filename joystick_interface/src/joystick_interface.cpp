@@ -9,15 +9,15 @@
 #include <spdlog/spdlog.h>
 #include "joystick_interface/joystick_interface.h"
 
-JoystickInterface::JoystickInterface(const rclcpp::NodeOptions& options,
-                                     const JoystickConfig& config)
-: Node("joystick_interface", options),
-  y_distance_thrusters_(config.y_distance_thrusters),
-  surge_gain_(config.surge_gain),
-  yaw_gain_(config.yaw_gain),
-  left_thruster_direction_(config.left_thruster_direction),
-  right_thruster_direction_(config.right_thruster_direction)
+JoystickInterface::JoystickInterface(const rclcpp::NodeOptions& options)
+: Node("joystick_interface", options)
 {
+    y_distance_thrusters_ = this->declare_parameter<double>("y_distance_thrusters");
+    surge_gain_ = this->declare_parameter<double>("surge_gain");
+    yaw_gain_ = this->declare_parameter<double>("yaw_gain");
+    left_thruster_direction_ = this->declare_parameter<int>("left_thruster_direction");
+    right_thruster_direction_ = this->declare_parameter<int>("right_thruster_direction");
+    
     calculate_b_matrix_inverse();
 
     rmw_qos_profile_t qos_profile { rmw_qos_profile_sensor_data };
