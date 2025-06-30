@@ -3,5 +3,5 @@
     y_distance_thrusters: 0.5
     surge_gain: 1.0
     yaw_gain: 1.0
-    left_thruster_direction: 1
+    left_thruster_direction: -1
     right_thruster_direction: 1
