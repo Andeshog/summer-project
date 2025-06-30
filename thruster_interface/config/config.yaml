@@ -1,0 +1,4 @@
+/**:
+  ros__parameters:
+    thruster_pin_left: 23
+    thruster_pin_right: 27
