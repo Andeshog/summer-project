@@ -2,9 +2,12 @@
 #include <rclcpp/qos.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
+#include <std_msgs/msg/int16_multi_array.hpp>
 #include "thruster_interface/thruster_interface_node.h"
 #include "thruster_interface/thruster_interface.h"
 #include <spdlog/spdlog.h>
+#include <cstdint>
+#include <vector>
 
 ThrusterInterfaceNode::ThrusterInterfaceNode(
     const rclcpp::NodeOptions& options)
@@ -18,6 +21,12 @@ ThrusterInterfaceNode::ThrusterInterfaceNode(
         this->create_subscription<std_msgs::msg::Float64MultiArray>(
             "thruster_forces", qos_sensor_data, std::bind(&ThrusterInterfaceNode::thruster_forces_callback, this, 
                 std::placeholders::_1));
+
+    pwm_publisher_ =
+        this->create_publisher<std_msgs::msg::Int16MultiArray>(
+            "pwm_out", 1);
+
+    pwm_publish_ = this->declare_parameter<bool>("pwm_publish");
 
     short thruster_pin_left { static_cast<short>( this->declare_parameter<int>("thruster_pin_left") ) };
     short thruster_pin_right { static_cast<short>( this->declare_parameter<int>("thruster_pin_right") ) };
@@ -45,7 +54,13 @@ void ThrusterInterfaceNode::thruster_forces_callback(const std_msgs::msg::Float6
     thruster_forces_ = msg->data;
     last_msg_time_ = this->now();
     watchdog_triggered_ = false;
-    thruster_interface_->drive_thrusters(thruster_forces_);
+    pwm_out_ = thruster_interface_->drive_thrusters(thruster_forces_);
+    if (pwm_publish_)
+    {
+        std_msgs::msg::Int16MultiArray pwm_msg;
+        pwm_msg.data = std::vector<std::int16_t>(pwm_out_.begin(), pwm_out_.end());
+        pwm_publisher_->publish(pwm_msg);
+    }
 }
 
 void ThrusterInterfaceNode::watchdog_callback() {

@@ -8,3 +8,5 @@
       RIGHT: [3.84262, -31.64647, 160.76665, 1539.18791] # Positive side of curve
 
     watchdog_loop_rate: 5 # Hz
+
+    pwm_publish: false
