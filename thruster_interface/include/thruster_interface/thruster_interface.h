@@ -27,7 +27,7 @@ private:
     short thruster_pin_right_ { };
     std::vector<std::vector<double>> poly_coeffs_;
     int pi_ { };
-    uint16_t idle_pwm_value_ { 1500 };
+    static constexpr uint16_t idle_pwm_value_ { 1500 };
 
     std::vector<std::uint16_t> interpolate_forces_to_pwm(
         const std::vector<double>& thruster_forces);
@@ -39,7 +39,7 @@ private:
     void send_data_to_escs(
         const std::vector<std::uint16_t>& thruster_pwm_array);
 
-    static double to_kg(double force) { return force / 9.81; }
+    static constexpr double to_kg(double force) { return force / 9.81; }
 };
 
 #endif
