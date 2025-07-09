@@ -1,7 +1,7 @@
 /**:
   ros__parameters:
-    thruster_pin_left: 23
-    thruster_pin_right: 27
+    thruster_pin_left: 27
+    thruster_pin_right: 23
 
     coeffs:
       LEFT: [7.35916, 47.58976, 199.18339, 1460.57483] # Negative side of curve

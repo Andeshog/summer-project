@@ -52,6 +52,8 @@ ThrusterInterfaceNode::ThrusterInterfaceNode(
 void ThrusterInterfaceNode::thruster_forces_callback(const std_msgs::msg::Float64MultiArray::SharedPtr msg)
 {
     thruster_forces_ = msg->data;
+    thruster_forces_[0] *= -1;
+    thruster_forces_[1] *= -1;
     last_msg_time_ = this->now();
     watchdog_triggered_ = false;
     pwm_out_ = thruster_interface_->drive_thrusters(thruster_forces_);
