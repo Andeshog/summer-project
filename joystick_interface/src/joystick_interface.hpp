@@ -9,8 +9,8 @@ namespace poseidon::joystick_interface
 {
 using namespace poseidon::common;
 
-static constexpr uint16_t port = 12345;
-static constexpr std::string_view ip = "10.0.0.57";
+static constexpr uint16_t default_port = 12345;
+static constexpr std::string_view default_ip = "10.0.0.57";
 static constexpr double surge_gain = 29.0;
 static constexpr double yaw_gain = 10.0;
 static constexpr double deadband = 0.1;
