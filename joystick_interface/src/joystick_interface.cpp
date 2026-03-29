@@ -56,9 +56,12 @@ int main()
         }
       }
 
+      double surge_normalized = apply_deadband(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY) / JOYSTICK_MAX);
+      double yaw_normalized = apply_deadband(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX) / JOYSTICK_MAX);
+
       types::LoadVector tau{
-          .surge_force = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY) / JOYSTICK_MAX * surge_gain,
-          .yaw_moment = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX) / JOYSTICK_MAX * yaw_gain,
+          .surge_force = surge_normalized * surge_gain,
+          .yaw_moment = yaw_normalized * yaw_gain,
       };
 
       types::ActuatorCommands cmds = calculate_thrust(tau);

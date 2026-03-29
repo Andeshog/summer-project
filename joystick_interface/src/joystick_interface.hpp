@@ -10,9 +10,15 @@ namespace poseidon::joystick_interface
 using namespace poseidon::common;
 
 static constexpr uint16_t port = 12345;
-static constexpr std::string_view ip = "192.168.39.158";
+static constexpr std::string_view ip = "10.0.0.57";
 static constexpr double surge_gain = 29.0;
 static constexpr double yaw_gain = 10.0;
+static constexpr double deadband = 0.1;
+
+constexpr double apply_deadband(double value)
+{
+    return (value > -deadband && value < deadband) ? 0.0 : value;
+}
 
 constexpr types::ActuatorCommands calculate_thrust(const types::LoadVector& tau)
 {

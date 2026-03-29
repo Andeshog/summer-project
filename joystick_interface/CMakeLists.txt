@@ -1,13 +1,4 @@
-find_package(spdlog REQUIRED)
-find_package(fmt REQUIRED)
-
-find_package(asio QUIET)
-
-if(NOT asio_FOUND)
-    find_path(ASIO_INCLUDE_DIR asio.hpp)
-endif()
 find_package(SDL2 REQUIRED)
-find_package(Threads REQUIRED)
 
 add_executable(joystick_interface src/joystick_interface.cpp)
 target_include_directories(joystick_interface PRIVATE ${ASIO_INCLUDE_DIR})
