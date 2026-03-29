@@ -81,6 +81,7 @@ ssh andeshog@10.0.0.240
 and field network 
 ```bash
 ssh andeshog@192.168.0.12
+```
 
 use nmcli to configure when connected
 ```
