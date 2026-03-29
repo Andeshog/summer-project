@@ -4,6 +4,7 @@
 #include <asio.hpp>
 #include <pigpiod_if2.h>
 #include <csignal>
+#include <cstring>
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -20,8 +21,20 @@ static void send_pwm(int pi, PwmOutput pwm)
     set_servo_pulsewidth(pi, pin_right, pwm.right);
 }
 
-int main()
+int main(int argc, char* argv[])
 {
+    if (argc >= 2 && (std::strcmp(argv[1], "--help") == 0 || std::strcmp(argv[1], "-h") == 0)) {
+        fmt::print("Usage: thruster_interface\n"
+                   "  Listens on UDP port {} for ActuatorCommands.\n"
+                   "  Pins: left={}, right={}\n"
+                   "  PWM range: [{}, {}], idle={}\n"
+                   "\nEnvironment:\n"
+                   "  SPDLOG_LEVEL=debug  Enable debug logging\n"
+                   "\nWatchdog idles thrusters after 2s of no commands.\n",
+                   port, pin_left, pin_right, pwm_min, pwm_max, idle_pwm);
+        return 0;
+    }
+
     spdlog::cfg::load_env_levels();
     std::signal(SIGINT, signal_handler);
     std::signal(SIGTERM, signal_handler);
@@ -62,7 +75,7 @@ int main()
                 PwmOutput pwm = commands_to_pwm(cmds);
                 send_pwm(pi, pwm);
                 SPDLOG_DEBUG("port_cmd={:.3f} stb_cmd={:.3f} -> PWM left={} right={}",
-                             cmds.port_cmd, cmds.std_cmd, pwm.left, pwm.right);
+                             cmds.port_cmd, cmds.stb_cmd, pwm.left, pwm.right);
                 last_received = clock::now();
                 watchdog_triggered = false;
             }

@@ -51,7 +51,7 @@ struct PwmOutput
 inline PwmOutput commands_to_pwm(const types::ActuatorCommands& cmds)
 {
     uint16_t left  = std::clamp(force_to_pwm(cmds.port_cmd), pwm_min, pwm_max);
-    uint16_t right = std::clamp(force_to_pwm(cmds.std_cmd),  pwm_min, pwm_max);
+    uint16_t right = std::clamp(force_to_pwm(cmds.stb_cmd),  pwm_min, pwm_max);
     return {left, right};
 }
 

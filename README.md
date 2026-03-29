@@ -71,7 +71,7 @@ SPDLOG_LEVEL=debug ./build/thruster_interface/thruster_interface
 The joystick interface sends `ActuatorCommands` structs over UDP to the thruster interface.
 
 - Default port: `12345`
-- Default target IP: `192.168.39.158` (configured in `joystick_interface/src/joystick_interface.hpp`)
+- Default target IP: `192.168.0.112` (configured in `joystick_interface/src/joystick_interface.hpp`)
 
 ## Practical
 to ssh when on inside network: 
@@ -84,4 +84,3 @@ ssh andeshog@192.168.0.12
 ```
 
 use nmcli to configure when connected
-```

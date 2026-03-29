@@ -3,14 +3,33 @@
 #include "joystick_interface.hpp"
 #include <SDL.h>
 #include <asio.hpp>
+#include <cstring>
+#include <csignal>
+#include <atomic>
 
 using namespace poseidon::joystick_interface;
 
+static std::atomic<bool> running{true};
 static constexpr double JOYSTICK_MAX = 32767.0;
+
+static void signal_handler(int) { running = false; }
 
 int main(int argc, char* argv[])
 {
+  if (argc >= 2 && (std::strcmp(argv[1], "--help") == 0 || std::strcmp(argv[1], "-h") == 0)) {
+    fmt::print("Usage: joystick_interface [IP] [PORT]\n"
+               "  IP    Target IP address (default: {})\n"
+               "  PORT  Target UDP port   (default: {})\n"
+               "\nEnvironment:\n"
+               "  SPDLOG_LEVEL=debug  Enable debug logging\n"
+               "\nHold R1 on the controller to send commands (kill switch).\n",
+               default_ip, default_port);
+    return 0;
+  }
+
   spdlog::cfg::load_env_levels();
+  std::signal(SIGINT, signal_handler);
+  std::signal(SIGTERM, signal_handler);
 
   std::string target_ip{default_ip};
   uint16_t target_port = default_port;
@@ -53,7 +72,6 @@ int main(int argc, char* argv[])
                 remote_endpoint.address().to_string(), remote_endpoint.port());
     SPDLOG_INFO("Press Ctrl+C to quit.");
 
-    bool running = true;
     while (running) {
       SDL_Event event;
       while (SDL_PollEvent(&event)) {
@@ -62,16 +80,22 @@ int main(int argc, char* argv[])
         }
       }
 
-      double surge_normalized = apply_deadband(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY) / JOYSTICK_MAX);
-      double yaw_normalized = apply_deadband(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX) / JOYSTICK_MAX);
+      bool armed = SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
 
-      types::LoadVector tau{
-          .surge_force = surge_normalized * surge_gain,
-          .yaw_moment = yaw_normalized * yaw_gain,
-      };
+      types::ActuatorCommands cmds{};
+      if (armed) {
+        double surge_normalized = apply_deadband(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY) / JOYSTICK_MAX);
+        double yaw_normalized = apply_deadband(SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX) / JOYSTICK_MAX);
 
-      types::ActuatorCommands cmds = calculate_thrust(tau);
-      SPDLOG_DEBUG("port_cmd={:.3f} stb_cmd={:.3f}", cmds.port_cmd, cmds.std_cmd);
+        types::LoadVector tau{
+            .surge_force = surge_normalized * surge_gain,
+            .yaw_moment = yaw_normalized * yaw_gain,
+        };
+
+        cmds = calculate_thrust(tau);
+      }
+
+      SPDLOG_DEBUG("armed={} port_cmd={:.3f} stb_cmd={:.3f}", armed, cmds.port_cmd, cmds.stb_cmd);
       socket.send_to(asio::buffer(&cmds, sizeof(cmds)), remote_endpoint);
       SDL_Delay(16); // ~60 Hz
     }

@@ -8,7 +8,7 @@ namespace poseidon::common::types
 struct ActuatorCommands
 {
     double port_cmd{};
-    double std_cmd{};
+    double stb_cmd{};
 };
 struct Message 
 {
