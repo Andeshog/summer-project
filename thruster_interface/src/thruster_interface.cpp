@@ -1,97 +1,89 @@
-#include "thruster_interface/thruster_interface.h"
-#include <vector>
-#include <cstdint>
-#include <pigpiod_if2.h>
 #include <spdlog/spdlog.h>
-#include <format>
-#include <ranges>
-#include <algorithm>
+#include <spdlog/cfg/env.h>
+#include "thruster_interface.hpp"
+#include <asio.hpp>
+#include <pigpiod_if2.h>
+#include <csignal>
+#include <atomic>
+#include <chrono>
+#include <thread>
 
-ThrusterInterface::ThrusterInterface(
-    short thruster_pin_left,
-    short thruster_pin_right,
-    const std::vector<std::vector<double>>& poly_coeffs)
-    : thruster_pin_left_(thruster_pin_left),
-      thruster_pin_right_(thruster_pin_right),
-      poly_coeffs_(poly_coeffs)
-    {
-        pi_ = pigpio_start(nullptr, nullptr);
-	if (pi_ < 0)
-	{
-	    std::runtime_error(std::format("ERROR: Could not connect to pigpio daemon : {}", strerror(errno)));
-	}
-	send_data_to_escs(std::vector<std::uint16_t>(num_thrusters_, idle_pwm_value_)); // Arm thrusters
+using namespace poseidon::thruster_interface;
+
+static std::atomic<bool> running{true};
+
+static void signal_handler(int) { running = false; }
+
+static void send_pwm(int pi, PwmOutput pwm)
+{
+    set_servo_pulsewidth(pi, pin_left, pwm.left);
+    set_servo_pulsewidth(pi, pin_right, pwm.right);
+}
+
+int main()
+{
+    spdlog::cfg::load_env_levels();
+    std::signal(SIGINT, signal_handler);
+    std::signal(SIGTERM, signal_handler);
+
+    int pi = pigpio_start(nullptr, nullptr);
+    if (pi < 0) {
+        SPDLOG_ERROR("Could not connect to pigpio daemon: {}", strerror(errno));
+        return 1;
     }
 
-ThrusterInterface::~ThrusterInterface()
-{
-    if (pi_ >= 0)
-    {
-        send_data_to_escs(std::vector<std::uint16_t>(num_thrusters_, idle_pwm_value_));
-	    pigpio_stop(pi_);
-        spdlog::info("PiGPIO stopped successfully.");
-    }
-}
-
-std::vector<std::uint16_t> ThrusterInterface::interpolate_forces_to_pwm(
-    const std::vector<double>& thruster_forces)
-{
-    auto pwm_view = thruster_forces | std::views::transform(to_kg) |
-                    std::views::transform([this](double force_in_kg)
-		    {
-		        return force_to_pwm(force_in_kg);
-		    });
-    return std::vector<std::uint16_t>(pwm_view.begin(), pwm_view.end());
-}
-
-std::uint16_t ThrusterInterface::force_to_pwm(
-    double force)
-{
-    if (force < 0) return pwm_from_poly(force, poly_coeffs_[LEFT]);
-    else if (force > 0) return pwm_from_poly(force, poly_coeffs_[RIGHT]);
-    else return idle_pwm_value_;
-}
-
-std::uint16_t ThrusterInterface::pwm_from_poly(
-    double force,
-    const std::vector<double>& coeffs)
-{
-    return static_cast<std::uint16_t>(coeffs[0] * std::pow(force, 3) +
-		                      coeffs[1] * std::pow(force, 2) +
-				      coeffs[2] * force + coeffs[3]);
-}
-
-void ThrusterInterface::send_data_to_escs(
-    const std::vector<std::uint16_t>& thruster_pwm_array)
-{
-    if (thruster_pwm_array.size() != num_thrusters_)
-    {
-        spdlog::warn("Number of PWM commands does not match number of thrusters: {} vs {}", thruster_pwm_array.size(), num_thrusters_);
-        return;
-    }
-    set_servo_pulsewidth(pi_, thruster_pin_left_, thruster_pwm_array[0]);
-    set_servo_pulsewidth(pi_, thruster_pin_right_, thruster_pwm_array[1]);
-}
-
-std::vector<std::uint16_t> ThrusterInterface::drive_thrusters(
-    const std::vector<double>& thruster_forces)
-{
-    // add mapping here so it can be configured
-    std::vector<std::uint16_t> thruster_pwm_array =
-        interpolate_forces_to_pwm(thruster_forces);
-    std::uint16_t pwm_min { 1100 };
-    std::uint16_t pwm_max { 1900 };
-    std::ranges::for_each(thruster_pwm_array,
-                          [=](std::uint16_t& pwm)
-                          { pwm = std::clamp(pwm, pwm_min, pwm_max); });
+    // Arm ESCs
+    PwmOutput idle{idle_pwm, idle_pwm};
+    send_pwm(pi, idle);
+    SPDLOG_INFO("ESCs armed (idle PWM {})", idle_pwm);
 
     try {
-	send_data_to_escs(thruster_pwm_array);
+        asio::io_context io_context;
+        asio::ip::udp::socket socket(io_context,
+            asio::ip::udp::endpoint(asio::ip::udp::v4(), port));
+        socket.non_blocking(true);
+
+        SPDLOG_INFO("Listening for commands on UDP port {}", port);
+
+        using clock = std::chrono::steady_clock;
+        constexpr auto watchdog_timeout = std::chrono::seconds(2);
+        auto last_received = clock::now();
+        bool watchdog_triggered = false;
+
+        types::ActuatorCommands cmds{};
+        asio::ip::udp::endpoint sender;
+
+        while (running) {
+            asio::error_code ec;
+            size_t len = socket.receive_from(
+                asio::buffer(&cmds, sizeof(cmds)), sender, 0, ec);
+
+            if (!ec && len == sizeof(cmds)) {
+                PwmOutput pwm = commands_to_pwm(cmds);
+                send_pwm(pi, pwm);
+                SPDLOG_DEBUG("port_cmd={:.3f} stb_cmd={:.3f} -> PWM left={} right={}",
+                             cmds.port_cmd, cmds.std_cmd, pwm.left, pwm.right);
+                last_received = clock::now();
+                watchdog_triggered = false;
+            }
+
+            if (!watchdog_triggered &&
+                clock::now() - last_received > watchdog_timeout) {
+                send_pwm(pi, idle);
+                watchdog_triggered = true;
+                SPDLOG_WARN("Watchdog triggered, thrusters set to idle");
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
     } catch (const std::exception& e) {
-        spdlog::error("ERROR: Failed to send PWM values : {}", e.what());
-    } catch (...) {
-        spdlog::error("ERROR: Failed to send PWM values - Unknown exception");
+        SPDLOG_ERROR("Error: {}", e.what());
     }
 
-    return thruster_pwm_array;
+    // Cleanup: idle thrusters and stop pigpio
+    send_pwm(pi, idle);
+    pigpio_stop(pi);
+    SPDLOG_INFO("Shutdown complete");
+    return 0;
 }

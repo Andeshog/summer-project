@@ -1,65 +1,26 @@
-cmake_minimum_required(VERSION 3.8)
-project(thruster_interface)
-
-if(NOT CMAKE_CXX_STANDARD)
-  set(CMAKE_CXX_STANDARD 20)
-endif()
-
-if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  add_compile_options(-Wall -Wextra -Wpedantic -Werror)
-endif()
-
-find_package(ament_cmake REQUIRED)
-find_package(rclcpp REQUIRED)
-find_package(rclcpp_components REQUIRED)
-find_package(std_msgs REQUIRED)
 find_package(spdlog REQUIRED)
 find_package(fmt REQUIRED)
+
+find_package(asio QUIET)
+
+if(NOT asio_FOUND)
+  include(FetchContent)
+  FetchContent_Declare(
+    asio
+    GIT_REPOSITORY https://github.com/chriskohlhoff/asio.git
+    GIT_TAG asio-1-30-2
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(asio)
+
+  add_library(asio INTERFACE)
+  target_include_directories(asio INTERFACE ${asio_SOURCE_DIR}/asio/include)
+  target_compile_definitions(asio INTERFACE ASIO_STANDALONE)
+endif()
 
 find_library(PIGPIOD_IF2_LIB pigpiod_if2 REQUIRED)
 find_package(Threads REQUIRED)
 
-include_directories(include)
-
-set(LIB_NAME "${PROJECT_NAME}_component")
-
-add_library(${LIB_NAME} SHARED
-  src/thruster_interface.cpp
-  src/thruster_interface_node.cpp)
-
-ament_target_dependencies(${LIB_NAME} PUBLIC
-  rclcpp
-  rclcpp_components
-  std_msgs
-  spdlog
-  fmt)
-
-target_link_libraries(${LIB_NAME}
-  PUBLIC
-    ${PIGPIOD_IF2_LIB}
-    Threads::Threads
-    rt
-)
-
-rclcpp_components_register_node(
-  ${LIB_NAME}
-  PLUGIN "ThrusterInterfaceNode"
-  EXECUTABLE ${PROJECT_NAME}_node)
-
-ament_export_targets(export_${LIB_NAME})
-
-install(TARGETS ${LIB_NAME}
-  EXPORT export_${LIB_NAME}
-  ARCHIVE DESTINATION lib
-  LIBRARY DESTINATION lib
-  RUNTIME DESTINATION bin)
-
-install(
-  DIRECTORY include/
-  DESTINATION include)
-
-install(
-  DIRECTORY launch config
-  DESTINATION share/${PROJECT_NAME}/)
-
-ament_package()
+add_executable(thruster_interface src/thruster_interface.cpp)
+target_compile_definitions(thruster_interface PRIVATE SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG)
+target_link_libraries(thruster_interface PRIVATE common asio ${PIGPIOD_IF2_LIB} Threads::Threads spdlog::spdlog fmt::fmt)

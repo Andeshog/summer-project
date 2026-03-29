@@ -1,4 +1,5 @@
 #include <spdlog/spdlog.h>
+#include <spdlog/cfg/env.h>
 #include "joystick_interface.hpp"
 #include <SDL.h>
 #include <asio.hpp>
@@ -9,6 +10,8 @@ static constexpr double JOYSTICK_MAX = 32767.0;
 
 int main()
 {
+  spdlog::cfg::load_env_levels();
+
   if (SDL_Init(SDL_INIT_GAMECONTROLLER) < 0) {
     SPDLOG_ERROR("SDL_Init failed: {}", SDL_GetError());
     return 1;
@@ -54,11 +57,12 @@ int main()
       }
 
       types::LoadVector tau{
-          .surge_force = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY) / JOYSTICK_MAX,
-          .yaw_moment = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX) / JOYSTICK_MAX,
+          .surge_force = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_LEFTY) / JOYSTICK_MAX * surge_gain,
+          .yaw_moment = SDL_GameControllerGetAxis(controller, SDL_CONTROLLER_AXIS_RIGHTX) / JOYSTICK_MAX * yaw_gain,
       };
 
       types::ActuatorCommands cmds = calculate_thrust(tau);
+      SPDLOG_DEBUG("port_cmd={:.3f} stb_cmd={:.3f}", cmds.port_cmd, cmds.std_cmd);
       socket.send_to(asio::buffer(&cmds, sizeof(cmds)), remote_endpoint);
       SDL_Delay(16); // ~60 Hz
     }
